@@ -32,13 +32,21 @@ const DOC_ID_REGEX = /^[a-zA-Z0-9_-]{1,128}$/
 
 export type MembershipVisualState = 'active' | 'expiring_soon' | 'expired' | 'pending_approval'
 
+export interface GymLocation {
+  lat: number
+  lng: number
+}
+
 export interface GymInfo {
   id: string
   name: string
   logoUrl: string
   address: string
+  city: string
   hours: string
+  phone: string
   isActive: boolean
+  location: GymLocation | null
 }
 
 export interface MembershipInfo {
@@ -136,6 +144,44 @@ function cleanGymName(raw: string): string {
   return trimmed.includes('/') ? trimmed.slice(trimmed.lastIndexOf('/') + 1).trim() || trimmed : trimmed
 }
 
+function toFiniteNumber(val: unknown): number | null {
+  if (typeof val === 'number' && Number.isFinite(val)) return val
+  if (typeof val === 'string' && val.trim().length > 0) {
+    const parsed = Number(val.trim())
+    return Number.isFinite(parsed) ? parsed : null
+  }
+  return null
+}
+
+function resolveGymLocation(data: DocumentData): GymLocation | null {
+  const loc = data.location
+  let lat: number | null = null
+  let lng: number | null = null
+
+  if (loc && typeof loc === 'object') {
+    const record = loc as Record<string, unknown>
+    lat = toFiniteNumber(record.latitude ?? record.lat)
+    lng = toFiniteNumber(record.longitude ?? record.lng)
+  } else {
+    lat = toFiniteNumber(data.latitude ?? data.lat)
+    lng = toFiniteNumber(data.longitude ?? data.lng)
+  }
+
+  if (
+    lat === null ||
+    lng === null ||
+    lat < -90 ||
+    lat > 90 ||
+    lng < -180 ||
+    lng > 180 ||
+    (lat === 0 && lng === 0)
+  ) {
+    return null
+  }
+
+  return { lat, lng }
+}
+
 function mapGymSnapshot(snap: DocumentSnapshot): GymInfo | null {
   if (!snap.exists()) return null
   const data = snap.data() ?? {}
@@ -145,9 +191,22 @@ function mapGymSnapshot(snap: DocumentSnapshot): GymInfo | null {
     name,
     logoUrl: safeString(data, 'logoUrl'),
     address: safeString(data, 'address'),
+    city: safeString(data, 'city', 'zone', 'neighborhood'),
     hours: safeString(data, 'hours'),
+    phone: safeString(data, 'phone', 'phoneNumber'),
     isActive: data.isActive !== false && data.active !== false,
+    location: resolveGymLocation(data),
   }
+}
+
+export async function fetchActiveGyms(): Promise<GymInfo[]> {
+  const db = getFirebaseDb()
+  if (!db) return []
+  const snapshot = await getDocs(collection(db, GYMS_COLLECTION))
+  return snapshot.docs
+    .map(mapGymSnapshot)
+    .filter((g): g is GymInfo => g !== null && g.isActive)
+    .sort((a, b) => a.name.localeCompare(b.name))
 }
 
 function computeDaysRemaining(endDate: Date | null, nowMs = Date.now()): number {
@@ -334,7 +393,7 @@ export function subscribeToClubSession(
     (snapshot) => {
       const gyms = snapshot.docs
         .map(mapGymSnapshot)
-        .filter((g): g is GymInfo => g !== null)
+        .filter((g): g is GymInfo => g !== null && g.isActive)
         .sort((a, b) => a.name.localeCompare(b.name))
       emit({ gyms })
     },

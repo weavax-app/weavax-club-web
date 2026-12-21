@@ -19,6 +19,7 @@ import {
   Camera,
   CheckCircle2,
   Clock,
+  Compass,
   Flame,
   History,
   Home,
@@ -40,6 +41,7 @@ import {
   processQrCheckIn,
   subscribeToClubSession,
 } from '@/lib/club-data'
+import { GymsExplorerModal } from '@/components/gyms-explorer'
 
 type TabKey = 'home' | 'history' | 'profile'
 
@@ -328,6 +330,7 @@ export default function ClubApp() {
 
   const [tab, setTab] = useState<TabKey>('home')
   const [scannerOpen, setScannerOpen] = useState(false)
+  const [explorerOpen, setExplorerOpen] = useState(false)
   const [scanResult, setScanResult] = useState<QrCheckInResult | null>(null)
   const [switchingGym, setSwitchingGym] = useState(false)
   const [isStandalone, setIsStandalone] = useState(true)
@@ -683,6 +686,31 @@ export default function ClubApp() {
               >
                 <QrCode size={18} /> Escanear QR del gimnasio
               </button>
+
+              {(!session.activeGymId || !membership || membership.visualState === 'expired') && (
+                <button
+                  type="button"
+                  onClick={() => setExplorerOpen(true)}
+                  style={{
+                    width: '100%',
+                    minHeight: 46,
+                    marginTop: 10,
+                    borderRadius: 10,
+                    border: '1px solid var(--border)',
+                    background: '#0a0a0c',
+                    color: '#f4f4f5',
+                    fontSize: 13,
+                    fontWeight: 600,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 8,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Compass size={16} style={{ color: '#b9a4ff' }} /> Explorar gimnasios
+                </button>
+              )}
             </section>
 
             {/* Quick Recent Check-ins */}
@@ -857,6 +885,29 @@ export default function ClubApp() {
 
               <button
                 type="button"
+                onClick={() => setExplorerOpen(true)}
+                style={{
+                  width: '100%',
+                  minHeight: 44,
+                  marginTop: 12,
+                  borderRadius: 10,
+                  border: '1px solid var(--border)',
+                  background: '#0a0a0c',
+                  color: '#f4f4f5',
+                  fontSize: 13,
+                  fontWeight: 600,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 8,
+                  cursor: 'pointer',
+                }}
+              >
+                <Compass size={16} style={{ color: '#b9a4ff' }} /> Explorar gimnasios
+              </button>
+
+              <button
+                type="button"
                 onClick={handleLogout}
                 style={{
                   width: '100%',
@@ -959,6 +1010,18 @@ export default function ClubApp() {
           onResult={(res) => {
             setScannerOpen(false)
             setScanResult(res)
+          }}
+        />
+      )}
+
+      {explorerOpen && (
+        <GymsExplorerModal
+          gyms={session.gyms}
+          activeGymId={session.activeGymId}
+          onClose={() => setExplorerOpen(false)}
+          onSelectGym={async (gymId) => {
+            await handleGymSelect(gymId)
+            setTab('home')
           }}
         />
       )}
