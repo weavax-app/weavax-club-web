@@ -16,19 +16,14 @@ import {
   ArrowLeft,
   CalendarDays,
   CheckCircle2,
-  Dumbbell,
   Flame,
   LogOut,
   QrCode,
   RefreshCw,
+  ShieldCheck,
 } from 'lucide-react'
 import { getFirebaseAuth, googleProvider, isFirebaseConfigured } from '@/lib/firebase'
-import {
-  AttendanceRecord,
-  MemberPass,
-  subscribeToAttendances,
-  subscribeToMemberPass,
-} from '@/lib/club-data'
+import { AttendanceRecord, MemberPass, subscribeToMemberData } from '@/lib/club-data'
 
 function formatAttendanceDate(date: Date | null): string {
   if (!date) return 'Fecha por confirmar'
@@ -48,7 +43,6 @@ export default function ClubApp() {
 
   const [memberPass, setMemberPass] = useState<MemberPass | null>(null)
   const [attendances, setAttendances] = useState<AttendanceRecord[]>([])
-  const [dataError, setDataError] = useState<string | null>(null)
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null)
 
   useEffect(() => {
@@ -79,26 +73,15 @@ export default function ClubApp() {
       return
     }
 
-    setDataError(null)
-    const unsubPass = subscribeToMemberPass(
+    return subscribeToMemberData(
       user.uid,
       (pass) => setMemberPass(pass),
-      (err) => setDataError(err.message),
-    )
-    const unsubAttendances = subscribeToAttendances(
-      user.uid,
       (records) => setAttendances(records),
-      (err) => setDataError(err.message),
     )
-
-    return () => {
-      unsubPass()
-      unsubAttendances()
-    }
   }, [user])
 
   useEffect(() => {
-    const value = memberPass?.qrValue
+    const value = memberPass?.linkStatus === 'linked' ? memberPass.qrValue : null
     if (!value) {
       setQrDataUrl(null)
       return
@@ -123,7 +106,7 @@ export default function ClubApp() {
     return () => {
       active = false
     }
-  }, [memberPass?.qrValue])
+  }, [memberPass?.linkStatus, memberPass?.qrValue])
 
   async function handleGoogleLogin() {
     const auth = getFirebaseAuth()
@@ -168,7 +151,13 @@ export default function ClubApp() {
       <header className="site-header">
         <Link className="brand" href="/" aria-label="Volver a WeaVax Club">
           <span className="brand-mark" aria-hidden="true">
-            <Dumbbell size={19} strokeWidth={2.4} />
+            <img
+              src="/logo.png"
+              alt=""
+              width={31}
+              height={31}
+              style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+            />
           </span>
           <span>
             weavax<span className="brand-club">club</span>
@@ -273,6 +262,64 @@ export default function ClubApp() {
               <span className="status-dot" /> Proyecto Firebase: weavax-club
             </p>
           </section>
+        ) : memberPass === null ? (
+          <section className="platform-card" style={{ textAlign: 'center', padding: '42px 24px' }}>
+            <RefreshCw size={22} className="mx-auto animate-spin" style={{ color: '#b9a4ff' }} />
+            <p className="platform-copy" style={{ margin: '12px auto 0' }}>
+              Consultando tu membresía en WeaVax Club...
+            </p>
+          </section>
+        ) : memberPass.linkStatus !== 'linked' ? (
+          <section className="platform-card" aria-labelledby="unlinked-title">
+            <div className="platform-topline" style={{ justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <span className="platform-icon">
+                  <ShieldCheck size={19} />
+                </span>
+                <span className="platform-label">CUENTA SIN GIMNASIO VINCULADO</span>
+              </div>
+              <span
+                style={{
+                  fontSize: 11,
+                  padding: '4px 9px',
+                  borderRadius: 999,
+                  border: '1px solid var(--border)',
+                  color: '#b9a4ff',
+                  background: '#0a0a0c',
+                }}
+              >
+                Pendiente
+              </span>
+            </div>
+
+            <h1
+              id="unlinked-title"
+              style={{
+                margin: '18px 0 6px',
+                fontSize: 24,
+                fontWeight: 620,
+                letterSpacing: '-0.8px',
+              }}
+            >
+              {user.displayName ?? user.email ?? 'Socio WeaVax'}
+            </h1>
+            <p className="platform-copy">
+              Aún no encontramos una membresía activa asociada a{' '}
+              <strong>{user.email ?? 'tu cuenta'}</strong>.
+            </p>
+
+            <div className="guide-divider" />
+            <h2 className="guide-heading">¿Cómo vincular tu cuenta?</h2>
+            <p className="platform-copy">
+              Escanea el código QR de tu gimnasio o pide en recepción que asocien tu correo de Google a tu ficha de socio para ver aquí tu pase, plan y asistencias.
+            </p>
+
+            {memberPass.linkStatus === 'permission_denied' && (
+              <p className="ios-tip" style={{ marginTop: 14 }}>
+                Si ya eres socio activo, verifica que las reglas de Firestore permitan leer tu documento de socio.
+              </p>
+            )}
+          </section>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
             <section className="platform-card" aria-labelledby="pass-title">
@@ -281,7 +328,9 @@ export default function ClubApp() {
                   <span className="platform-icon">
                     <QrCode size={19} />
                   </span>
-                  <span className="platform-label">PASE QR · {memberPass?.gymName.toUpperCase() ?? 'WEAVAX CLUB'}</span>
+                  <span className="platform-label">
+                    {(memberPass.gymName ?? 'WEAVAX CLUB').toUpperCase()}
+                  </span>
                 </div>
                 <span
                   style={{
@@ -289,13 +338,13 @@ export default function ClubApp() {
                     padding: '4px 9px',
                     borderRadius: 999,
                     border: '1px solid var(--border)',
-                    color: memberPass?.status === 'active' ? '#86efac' : '#b9a4ff',
+                    color: memberPass.status === 'active' ? '#86efac' : '#b9a4ff',
                     background: '#0a0a0c',
                   }}
                 >
-                  {memberPass?.status === 'active'
+                  {memberPass.status === 'active'
                     ? 'Activo'
-                    : memberPass?.status === 'inactive'
+                    : memberPass.status === 'inactive'
                       ? 'Inactivo'
                       : 'Pendiente'}
                 </span>
@@ -313,49 +362,41 @@ export default function ClubApp() {
                 {user.displayName ?? user.email ?? 'Socio WeaVax'}
               </h1>
               <p className="platform-copy">
-                {memberPass?.planName ?? 'Cargando plan...'}
-                {memberPass?.daysRemaining !== null && memberPass?.daysRemaining !== undefined
+                {memberPass.planName ?? 'Plan Club'}
+                {memberPass.daysRemaining !== null
                   ? ` · ${memberPass.daysRemaining} días restantes`
                   : ''}
               </p>
 
-              <div
-                style={{
-                  marginTop: 20,
-                  padding: 18,
-                  borderRadius: 14,
-                  background: '#ffffff',
-                  display: 'grid',
-                  placeItems: 'center',
-                }}
-              >
-                {qrDataUrl ? (
-                  <img
-                    src={qrDataUrl}
-                    alt="Código QR de acceso a WeaVax Club"
-                    width={210}
-                    height={210}
-                    style={{ display: 'block', borderRadius: 6 }}
-                  />
-                ) : (
+              {qrDataUrl ? (
+                <>
                   <div
                     style={{
-                      width: 210,
-                      height: 210,
+                      marginTop: 20,
+                      padding: 18,
+                      borderRadius: 14,
+                      background: '#ffffff',
                       display: 'grid',
                       placeItems: 'center',
-                      color: '#0a0a0c',
-                      fontSize: 12,
                     }}
                   >
-                    Generando QR...
+                    <img
+                      src={qrDataUrl}
+                      alt="Código QR de acceso a WeaVax Club"
+                      width={210}
+                      height={210}
+                      style={{ display: 'block', borderRadius: 6 }}
+                    />
                   </div>
-                )}
-              </div>
-
-              <p className="pilot-note">
-                <span className="status-dot" /> Muestra este código en recepción al llegar
-              </p>
+                  <p className="pilot-note">
+                    <span className="status-dot" /> Muestra este código en recepción al llegar
+                  </p>
+                </>
+              ) : (
+                <p className="ios-tip" style={{ marginTop: 16 }}>
+                  Tu membresía está vinculada, pero aún no tiene un token QR asignado.
+                </p>
+              )}
             </section>
 
             <section className="platform-card" aria-labelledby="attendance-title">
@@ -376,7 +417,7 @@ export default function ClubApp() {
                     color: '#b9a4ff',
                   }}
                 >
-                  <Flame size={15} /> {memberPass?.streak ?? 0} días
+                  <Flame size={15} /> {memberPass.streak} días
                 </span>
               </div>
 
@@ -384,26 +425,9 @@ export default function ClubApp() {
                 Historial de check-in
               </h2>
 
-              {dataError && (
-                <p
-                  role="alert"
-                  style={{
-                    marginBottom: 12,
-                    padding: '10px 12px',
-                    borderRadius: 10,
-                    border: '1px solid rgb(239 68 68 / 40%)',
-                    background: 'rgb(239 68 68 / 10%)',
-                    color: '#fca5a5',
-                    fontSize: 12,
-                  }}
-                >
-                  No pudimos leer Firestore: {dataError}
-                </p>
-              )}
-
               {attendances.length === 0 ? (
                 <p className="platform-copy">
-                  Aún no hay asistencias registradas para esta cuenta. Cuando hagas check-in con tu QR aparecerán aquí.
+                  Aún no hay asistencias registradas para esta cuenta. Cuando hagas check-in aparecerán aquí.
                 </p>
               ) : (
                 <div className="feature-list">

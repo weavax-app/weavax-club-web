@@ -49,7 +49,15 @@ const iosSteps = [
 function BrandMark() {
   return (
     <a className="brand" href="https://weavax.link" aria-label="WeaVax, ir al inicio">
-      <span className="brand-mark" aria-hidden="true"><Dumbbell size={19} strokeWidth={2.4} /></span>
+      <span className="brand-mark" aria-hidden="true">
+        <img
+          src="/logo.png"
+          alt=""
+          width={31}
+          height={31}
+          style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+        />
+      </span>
       <span>weavax<span className="brand-club">club</span></span>
     </a>
   )

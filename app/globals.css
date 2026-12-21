@@ -44,7 +44,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--primary); outli
 .club-page { min-height: 100vh; overflow: hidden; background: var(--background); }
 .site-header { width: min(100% - 40px, 1060px); height: 76px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); }
 .brand { display: inline-flex; align-items: center; gap: 9px; color: #f4f4f5; font-size: 17px; font-weight: 750; letter-spacing: -0.8px; }
-.brand-mark { width: 31px; height: 31px; display: grid; place-items: center; color: #fff; border-radius: 10px; background: var(--primary); }
+.brand-mark { width: 31px; height: 31px; display: grid; place-items: center; overflow: hidden; border-radius: 10px; background: #0a0a0c; }
 .brand-club { margin-left: 4px; color: rgb(244 244 245 / 55%); font-weight: 500; }
 .header-link { display: inline-flex; align-items: center; gap: 7px; color: rgb(244 244 245 / 65%); font-size: 12px; transition: color 160ms ease; }
 .header-link:hover, .footer-links a:hover { color: var(--foreground); }
