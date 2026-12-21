@@ -20,7 +20,8 @@ import { getFirebaseDb } from '@/lib/firebase'
 export const USERS_COLLECTION = 'users'
 export const GYMS_COLLECTION = 'gyms'
 export const MEMBERS_COLLECTION = 'members'
-export const ATTENDANCES_COLLECTION = 'attendances'
+export const MEMBERSHIPS_COLLECTION = 'memberships'
+export const CHECKINS_COLLECTION = 'checkins'
 
 export type LinkStatus = 'linked' | 'unlinked' | 'permission_denied'
 
@@ -120,14 +121,15 @@ export function subscribeToMemberData(
     unsubAttendances = null
   }
 
-  const subscribeAttendances = (gymId: string | null) => {
+  const subscribeCheckins = (gymId: string | null) => {
     unsubAttendances?.()
-    const targetCollection = gymId
-      ? collection(db, GYMS_COLLECTION, gymId, ATTENDANCES_COLLECTION)
-      : collection(db, ATTENDANCES_COLLECTION)
+    if (!gymId) {
+      onAttendances([])
+      return
+    }
 
     const q = query(
-      targetCollection,
+      collection(db, GYMS_COLLECTION, gymId, CHECKINS_COLLECTION),
       where('userId', '==', uid),
       orderBy('createdAt', 'desc'),
       limit(10),
@@ -148,7 +150,7 @@ export function subscribeToMemberData(
         onAttendances(items)
       },
       () => {
-        // Si aún no hay permisos o índice compuesto para asistencias, devolvemos lista vacía sin romper la vista.
+        // Si aún no hay permisos o índice compuesto para checkins, devolvemos lista vacía sin romper la vista.
         onAttendances([])
       },
     )
@@ -166,7 +168,7 @@ export function subscribeToMemberData(
         }
         const pass = mapMemberDoc(snapshot.data())
         onPass(pass)
-        subscribeAttendances(pass.gymId)
+        subscribeCheckins(pass.gymId)
       },
       (error) => {
         onPass(unlinkedPass(isPermissionDenied(error) ? 'permission_denied' : 'unlinked'))
@@ -195,7 +197,7 @@ export function subscribeToMemberData(
       if (!gymId) {
         if (userData.planName || userData.qrToken || userData.qrCode) {
           onPass(mapMemberDoc(userData, null))
-          subscribeAttendances(null)
+          subscribeCheckins(null)
         } else {
           subscribeFallbackMember()
         }
@@ -204,16 +206,16 @@ export function subscribeToMemberData(
 
       clearNested()
       unsubMember = onSnapshot(
-        doc(db, GYMS_COLLECTION, gymId, MEMBERS_COLLECTION, uid),
-        (gymMemberSnap) => {
-          if (gymMemberSnap.exists()) {
-            onPass(mapMemberDoc(gymMemberSnap.data(), gymId))
+        doc(db, GYMS_COLLECTION, gymId, MEMBERSHIPS_COLLECTION, uid),
+        (membershipSnap) => {
+          if (membershipSnap.exists()) {
+            onPass(mapMemberDoc(membershipSnap.data(), gymId))
           } else if (userData.planName || userData.qrToken || userData.qrCode) {
             onPass(mapMemberDoc(userData, gymId))
           } else {
             onPass(unlinkedPass('unlinked'))
           }
-          subscribeAttendances(gymId)
+          subscribeCheckins(gymId)
         },
         (error) => {
           if (userData.planName || userData.qrToken || userData.qrCode) {
@@ -221,7 +223,7 @@ export function subscribeToMemberData(
           } else {
             onPass(unlinkedPass(isPermissionDenied(error) ? 'permission_denied' : 'unlinked'))
           }
-          subscribeAttendances(gymId)
+          subscribeCheckins(gymId)
         },
       )
     },
