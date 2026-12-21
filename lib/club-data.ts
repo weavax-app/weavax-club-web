@@ -580,14 +580,20 @@ export async function processQrCheckIn(
     ).slice(0, 120)
 
     const checkInRef = doc(collection(gymRef, CHECKINS_COLLECTION))
+    const resolvedMemberName = membership?.userName?.trim() || realDisplayName
     const batch = writeBatch(db)
     batch.set(checkInRef, {
       userId: user.uid,
+      memberId: matchedMemberRef?.id ?? user.uid,
       userName: realDisplayName,
-      memberName: realDisplayName,
+      memberName: resolvedMemberName,
       userEmail: user.email?.trim() ?? '',
       userPhotoUrl: (user.photoURL ?? '').slice(0, 500),
+      planName: membership?.planName ?? 'Sin plan',
+      daysLeft: membership?.daysRemaining ?? 0,
+      granted: isGranted,
       accessGranted: isGranted,
+      source: 'weavax_club_app',
       timestamp: serverTimestamp(),
     })
 
