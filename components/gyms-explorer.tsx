@@ -70,10 +70,21 @@ function GymsLeafletMap({
       })
       mapInstance = map
 
-      L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-        attribution: '&copy; OpenStreetMap &copy; CARTO',
-        maxZoom: 19,
-      }).addTo(map)
+      const mapboxToken = process.env.NEXT_PUBLIC_MAPBOX_TOKEN?.trim()
+      if (mapboxToken) {
+        L.tileLayer(
+          `https://api.mapbox.com/styles/v1/mapbox/dark-v11/tiles/256/{z}/{x}/{y}@2x?access_token=${encodeURIComponent(mapboxToken)}`,
+          {
+            attribution: '&copy; Mapbox &copy; OpenStreetMap',
+            maxZoom: 19,
+          },
+        ).addTo(map)
+      } else {
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+          attribution: '&copy; OpenStreetMap &copy; CARTO',
+          maxZoom: 19,
+        }).addTo(map)
+      }
 
       const bounds = L.latLngBounds([])
       gymsWithCoords.forEach((gym) => {
